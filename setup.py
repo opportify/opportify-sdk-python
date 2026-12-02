@@ -25,11 +25,11 @@ REQUIRES = [
 setup(
     name=NAME,
     version=VERSION,
-    description="Opportify Insights API",
+    description="Official Opportify SDK for Python: Fraud Protection, Email Insights and IP Insights APIs for fraud prevention and security.",
     author="Opportify & OpenAPI-Generator",
     author_email="",
     url="https://github.com/opportify/opportify-sdk-python",
-    keywords=["OpenAPI", "OpenAPI-Generator", "Opportify Insights API", "Opportify"],
+    keywords=["opportify", "security", "cybersecurity", "fraud-prevention", "fraud-detection", "bot-detection", "risk-scoring", "email-validation", "email-verification", "ip-intelligence", "sdk", "api-client"],
     python_requires=PYTHON_REQUIRES,
     install_requires=REQUIRES,
     classifiers=[
