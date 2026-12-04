@@ -24,7 +24,7 @@ class ExportStatusResponse(BaseModel):
     columns: Optional[List[StrictStr]] = Field(default=None, description="List of columns included in the export.")
     requested_at: StrictStr = Field(description="Timestamp when the export was requested (ISO 8601 format). Format: date-time. Example: \"2025-11-07T10:30:00.000Z\".", alias="requestedAt")
     updated_at: StrictStr = Field(description="Timestamp when the export status was last updated (ISO 8601 format). Format: date-time. Example: \"2025-11-07T10:32:15.000Z\".", alias="updatedAt")
-    download_url: Optional[StrictStr] = Field(default=None, description="Pre-signed URL to download the export file. Only present when status is `COMPLETED`. Format: uri. Example: \"https://opportify-batch-analysis.s3.amazonaws.com/...\".", alias="downloadUrl")
+    download_url: Optional[StrictStr] = Field(default=None, description="Pre-signed URL to download the export file. Only present when status is `COMPLETED`. Format: uri. Example: \"https://downloads.example.com/exports/...\".", alias="downloadUrl")
     expires_at: Optional[StrictStr] = Field(default=None, description="Expiration timestamp for the download URL (ISO 8601 format). Only present when status is `COMPLETED`. Format: date-time. Example: \"2025-11-07T14:32:15.000Z\".", alias="expiresAt")
     result_size_bytes: Optional[StrictInt] = Field(default=None, description="Size of the export file in bytes. Only present when status is `COMPLETED`.", alias="resultSizeBytes")
     error_code: Optional[StrictStr] = Field(default=None, description="Error code if the export failed. Only present when status is `FAILED`.", alias="errorCode")

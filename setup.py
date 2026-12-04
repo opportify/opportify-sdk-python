@@ -14,11 +14,9 @@ with open('README.md') as readme_file:
 
 NAME = "opportify_sdk"
 VERSION = "1.0.0"
-PYTHON_REQUIRES = ">= 3.8"
+PYTHON_REQUIRES = ">= 3.10"
 REQUIRES = [
-    "urllib3 >= 1.25.3, < 3.0.0",
-    "urllib3 >= 2.6.3, < 3.0.0; python_version == '3.9'",
-    "urllib3 >= 2.8.0, < 3.0.0; python_version >= '3.10'",
+    "urllib3 >= 2.8.0, < 3.0.0",
     "python-dateutil >= 2.8.2",
     "pydantic >= 2",
     "typing-extensions >= 4.7.1",
@@ -27,12 +25,20 @@ REQUIRES = [
 setup(
     name=NAME,
     version=VERSION,
-    description="Opportify Insights API",
+    description="Official Opportify SDK for Python: Fraud Protection, Email Insights and IP Insights APIs for fraud prevention and security.",
     author="Opportify & OpenAPI-Generator",
     author_email="",
     url="https://github.com/opportify/opportify-sdk-python",
-    keywords=["OpenAPI", "OpenAPI-Generator", "Opportify Insights API", "Opportify"],
+    keywords=["opportify", "security", "cybersecurity", "fraud-prevention", "fraud-detection", "bot-detection", "risk-scoring", "email-validation", "email-verification", "ip-intelligence", "sdk", "api-client"],
+    python_requires=PYTHON_REQUIRES,
     install_requires=REQUIRES,
+    classifiers=[
+        "Programming Language :: Python :: 3",
+        "Programming Language :: Python :: 3 :: Only",
+        "Programming Language :: Python :: 3.10",
+        "Programming Language :: Python :: 3.11",
+        "Programming Language :: Python :: 3.12",
+    ],
     packages=find_packages(where="src"),  
     package_dir={"": "src"},  
     include_package_data=True,
