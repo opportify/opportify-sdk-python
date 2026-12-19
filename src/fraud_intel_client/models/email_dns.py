@@ -19,8 +19,8 @@ class EmailDNS(BaseModel):
     spf_valid: StrictBool = Field(description="Indicates whether SPF validation succeeded for the domain. Default: false. Example: true.", alias="spfValid")
     dkim_configured: StrictBool = Field(description="Indicates whether DKIM selectors are configured for the domain. Default: false. Example: true.", alias="dkimConfigured")
     dmarc_valid: StrictBool = Field(description="Indicates whether a valid DMARC policy is present for the domain. Default: false. Example: false.", alias="dmarcValid")
-    mx_relay: StrictStr = Field(description="Primary MX relay hostname identified during analysis. Default: empty string. Example: \"mx1.example.com\".", alias="mxRelay")
-    mx_relay_category: StrictStr = Field(description="Categorization of the MX relay (provider slug or classification when available). Default: empty string. Example: \"google\".", alias="mxRelayCategory")
+    mx_relay: StrictBool = Field(description="Indicates whether the domain's MX records point to a known mail relay service. The relay type is in `mxRelayCategory`. Default: false. Example: true.", alias="mxRelay")
+    mx_relay_category: StrictStr = Field(description="Category of the mail relay service. Empty string when `mxRelay` is false or the category is not known. Allowed values: `security-gateway`, `alias-forwarder`, `transactional-relay`, `cloud-routing`, or an empty string. Default: empty string. Example: \"security-gateway\".", alias="mxRelayCategory")
     __properties: ClassVar[List[str]] = ["mx", "spfValid", "dkimConfigured", "dmarcValid", "mxRelay", "mxRelayCategory"]
 
     model_config = ConfigDict(
