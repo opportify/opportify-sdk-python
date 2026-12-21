@@ -1,9 +1,10 @@
 pytest >= 9.0.3
 pytest-cov >= 2.8.1
-tox >= 3.9.0
-virtualenv >= 21.14.9
-filelock >= 3.20.3
-filelock >= 4.2.1 ; python_version >= "3.11"
+# tox, virtualenv and filelock: Python 3.11+ only (patched filelock 4.3.0+ needs 3.11).
+# On Python 3.10, run `pytest test/` directly, as CI does.
+tox >= 3.9.0 ; python_version >= "3.11"
+virtualenv >= 21.14.9 ; python_version >= "3.11"
+filelock >= 4.3.0 ; python_version >= "3.11"
 flake8 >= 4.0.0
 types-python-dateutil >= 2.8.19.14
 mypy >= 1.5
