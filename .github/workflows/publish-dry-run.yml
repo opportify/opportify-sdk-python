@@ -58,11 +58,13 @@ jobs:
 
     - name: Invalid tags and published versions are rejected
       run: |
-        for tag in 1.2.3 v1.2 v1.2.3-beta vfoo; do
+        for tag in 1.2.3 v1.2 v1.2.3-beta vfoo v01.2.3 v1.2.3.post1; do
           if python .github/scripts/release_version.py resolve "$tag"; then
             echo "::error::tag $tag should have been rejected"; exit 1
           fi
         done
+        test "$(python .github/scripts/release_version.py resolve v1.2.3rc1)" = "1.2.3rc1" \
+          || { echo "::error::pre-release tag v1.2.3rc1 should resolve to 1.2.3rc1"; exit 1; }
         if python .github/scripts/release_version.py check-pypi 1.0.0; then
           echo "::error::1.0.0 is on PyPI and should have been rejected"; exit 1
         fi
