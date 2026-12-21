@@ -7,13 +7,19 @@
 
 """  # noqa: E501
 
+import re
+
 from setuptools import setup, find_packages  # noqa: H301
 
 with open('README.md') as readme_file:
     readme = readme_file.read()
 
+# The version lives in src/opportify_sdk/_version.py only. The publish workflow
+# stamps it from the release tag before building (see RELEASING.md).
+with open('src/opportify_sdk/_version.py') as version_file:
+    VERSION = re.search(r'^__version__ = "([^"]+)"$', version_file.read(), re.M).group(1)
+
 NAME = "opportify_sdk"
-VERSION = "1.0.0"
 PYTHON_REQUIRES = ">= 3.10"
 REQUIRES = [
     "urllib3 >= 2.8.0, < 3.0.0",

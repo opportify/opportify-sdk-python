@@ -1,13 +1,53 @@
 name: Publish to PyPI
 
+# The release tag is the source of truth for the published version:
+# publishing the GitHub release vX.Y.Z builds and uploads opportify-sdk X.Y.Z.
+# The version files on main do not need a manual bump. See RELEASING.md.
+
 on:
   release:
     types: [published]
 
+concurrency:
+  group: publish-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
 jobs:
+  resolve-version:
+    name: Resolve Release Version
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: '3.11'
+
+    - name: Resolve version from the release tag
+      id: version
+      env:
+        RELEASE_TAG: ${{ github.event.release.tag_name }}
+      run: |
+        version="$(python .github/scripts/release_version.py resolve "$RELEASE_TAG")"
+        echo "Release $RELEASE_TAG publishes opportify-sdk $version"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+
+    - name: Fail early if the version is already on PyPI
+      env:
+        VERSION: ${{ steps.version.outputs.version }}
+      run: python .github/scripts/release_version.py check-pypi "$VERSION"
+
   test-before-publish:
     name: Test Before Publish
     runs-on: ubuntu-24.04
+    needs: resolve-version
     permissions:
       contents: read
     strategy:
@@ -15,6 +55,8 @@ jobs:
         python-version: ["3.10", "3.11", "3.12"]
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
 
     - name: Set up Python ${{ matrix.python-version }}
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -55,12 +97,15 @@ jobs:
   build-and-publish:
     name: Build and Publish
     runs-on: ubuntu-24.04
-    needs: test-before-publish
+    needs: [resolve-version, test-before-publish]
     permissions:
       contents: read
-      id-token: write  
+    env:
+      VERSION: ${{ needs.resolve-version.outputs.version }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
 
     - name: Set up Python
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -71,48 +116,76 @@ jobs:
       run: |
         python -m pip install --upgrade pip build twine
 
+    - name: Set package version from the release tag
+      run: python .github/scripts/release_version.py apply "$VERSION"
+
     - name: Build package
       run: |
         python -m build
 
+    - name: Verify artifacts carry the release version
+      run: python .github/scripts/release_version.py verify-dist "$VERSION"
+
     - name: Check package
       run: |
-        twine check dist/*
+        twine check --strict dist/*
+
+    - name: Confirm the version is still free on PyPI
+      run: python .github/scripts/release_version.py check-pypi "$VERSION"
 
     - name: Publish to PyPI
       env:
         TWINE_USERNAME: __token__
         TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
       run: |
-        twine upload dist/*
+        twine upload --non-interactive dist/*
 
   verify-installation:
     name: Verify PyPI Installation
     runs-on: ubuntu-24.04
-    needs: build-and-publish
+    timeout-minutes: 20
+    needs: [resolve-version, build-and-publish]
     permissions:
       contents: read
     strategy:
       matrix:
         python-version: ["3.10", "3.11", "3.12"]
+    env:
+      VERSION: ${{ needs.resolve-version.outputs.version }}
     steps:
     - name: Set up Python ${{ matrix.python-version }}
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
         python-version: ${{ matrix.python-version }}
 
-    - name: Wait for PyPI propagation
-      run: sleep 60
-
-    - name: Install from PyPI and test
+    - name: Install the released version from PyPI
       run: |
-        pip install opportify-sdk
+        # PyPI can take a few minutes to serve a new release; retry instead of a fixed sleep.
+        for attempt in $(seq 1 20); do
+          if python -m pip install --no-cache-dir "opportify-sdk==$VERSION"; then
+            exit 0
+          fi
+          echo "opportify-sdk $VERSION not installable yet (attempt $attempt/20), retrying in 30s"
+          sleep 30
+        done
+        echo "::error::opportify-sdk $VERSION could not be installed from PyPI after 10 minutes"
+        exit 1
+
+    - name: Test the installed package
+      run: |
         python -c "
-        from opportify_sdk import EmailInsights, IpInsights
-        print('✅ Package installed successfully from PyPI')
-        
-        # Test basic instantiation
-        email_insights = EmailInsights('test-key')
-        ip_insights = IpInsights('test-key')
-        print('✅ Classes can be instantiated')
+        import os
+        from importlib.metadata import version
+        import opportify_sdk
+        from opportify_sdk import EmailInsights, IpInsights, FraudProtection
+
+        expected = os.environ['VERSION']
+        assert version('opportify-sdk') == expected, (version('opportify-sdk'), expected)
+        assert opportify_sdk.__version__ == expected, (opportify_sdk.__version__, expected)
+        print('Installed opportify-sdk', expected, 'from PyPI')
+
+        EmailInsights('test-key')
+        IpInsights('test-key')
+        FraudProtection('test-key')
+        print('Classes can be instantiated')
         "

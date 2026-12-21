@@ -1,0 +1,116 @@
+name: Publish Dry Run
+
+# Rehearses the publish workflow on pull requests that touch packaging or the
+# release tooling: resolve a version from a tag, stamp it, build, check the
+# artifacts and run twine check. Never uploads and uses no secrets.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish.yml'
+      - '.github/workflows/publish-dry-run.yml'
+      - '.github/scripts/release_version.py'
+      - 'setup.py'
+      - 'setup.cfg'
+      - 'pyproject.toml'
+      - 'MANIFEST.in'
+      - 'README.md'
+      - 'requirements.txt'
+      - 'src/opportify_sdk/_version.py'
+      - 'src/opportify_sdk/__init__.py'
+      - 'src/openapi_client/__init__.py'
+      - 'src/fraud_intel_client/__init__.py'
+      - 'src/openapi_client/api_client.py'
+      - 'src/fraud_intel_client/api_client.py'
+      - 'src/openapi_client/configuration.py'
+      - 'src/fraud_intel_client/configuration.py'
+
+permissions:
+  contents: read
+
+jobs:
+  dry-run:
+    name: Build With a Release Version (no upload)
+    runs-on: ubuntu-24.04
+    env:
+      # A version that will never be published, so the PyPI check must pass.
+      DRY_RUN_TAG: v0.0.0rc${{ github.run_number }}
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: '3.11'
+
+    - name: Install build dependencies
+      run: |
+        python -m pip install --upgrade pip build twine
+
+    - name: Resolve version from a sample tag
+      id: version
+      run: |
+        version="$(python .github/scripts/release_version.py resolve "$DRY_RUN_TAG")"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+
+    - name: Invalid tags and published versions are rejected
+      run: |
+        for tag in 1.2.3 v1.2 v1.2.3-beta vfoo v01.2.3 v1.2.3.post1; do
+          if python .github/scripts/release_version.py resolve "$tag"; then
+            echo "::error::tag $tag should have been rejected"; exit 1
+          fi
+        done
+        test "$(python .github/scripts/release_version.py resolve v1.2.3rc1)" = "1.2.3rc1" \
+          || { echo "::error::pre-release tag v1.2.3rc1 should resolve to 1.2.3rc1"; exit 1; }
+        if python .github/scripts/release_version.py check-pypi 1.0.0; then
+          echo "::error::1.0.0 is on PyPI and should have been rejected"; exit 1
+        fi
+
+    - name: PyPI check passes for an unpublished version
+      env:
+        VERSION: ${{ steps.version.outputs.version }}
+      run: python .github/scripts/release_version.py check-pypi "$VERSION"
+
+    - name: Set package version
+      env:
+        VERSION: ${{ steps.version.outputs.version }}
+      run: python .github/scripts/release_version.py apply "$VERSION"
+
+    - name: Build package
+      run: python -m build
+
+    - name: Verify artifacts carry the release version
+      env:
+        VERSION: ${{ steps.version.outputs.version }}
+      run: python .github/scripts/release_version.py verify-dist "$VERSION"
+
+    - name: Check package
+      run: twine check --strict dist/*
+
+    - name: Install the wheel and check the version
+      env:
+        VERSION: ${{ steps.version.outputs.version }}
+      run: |
+        python -m venv /tmp/dry-run-venv
+        /tmp/dry-run-venv/bin/pip install dist/*.whl
+        cd /tmp
+        /tmp/dry-run-venv/bin/python -c "
+        import os
+        from importlib.metadata import version
+        import fraud_intel_client, openapi_client, opportify_sdk
+        from openapi_client.api_client import ApiClient
+
+        expected = os.environ['VERSION']
+        found = {
+            'metadata': version('opportify-sdk'),
+            'opportify_sdk': opportify_sdk.__version__,
+            'openapi_client': openapi_client.__version__,
+            'fraud_intel_client': fraud_intel_client.__version__,
+        }
+        assert set(found.values()) == {expected}, found
+        assert ApiClient().user_agent == f'OpenAPI-Generator/{expected}/python'
+        print('All version strings are', expected)
+        "
